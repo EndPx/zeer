@@ -14,7 +14,7 @@ import time
 import urllib.error
 import urllib.request
 
-API = "https://api.mainnet.cipherscan.app/api"
+API = "https://api.zecblock.com/v1"
 ROOT = Path(__file__).resolve().parents[2]
 MAX_BODY = 4 * 1024 * 1024
 
@@ -28,7 +28,7 @@ def http(path):
             raw = response.read(MAX_BODY + 1)
             if len(raw) > MAX_BODY:
                 raise ValueError("response_exceeds_4MiB")
-            value = json.loads(raw)
+            value = json.loads(raw)["data"]
             fields = ("chain", "blocks", "headers", "bestblockhash", "pruned", "size_on_disk", "build",
                       "height", "hash", "previous_block_hash", "timestamp", "transaction_count")
             return {"url": url, "status": response.status, "bytes": len(raw),
@@ -76,14 +76,14 @@ def main():
         raise FileExistsError("refusing to overwrite earlier evidence")
     report = {"schema_version": 1, "started_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
               "purpose": "bounded-public-source-coverage-not-performance", "http": [], "grpc": []}
-    tip = http("/blockchain-info")
+    tip = http("/network/blockchain-info")
     report["http"].append(tip)
     height = tip.get("fields", {}).get("blocks")
     if not isinstance(height, int) or height < 1687104:
         raise RuntimeError("no valid mainnet height; do not guess a latest-block target")
     report["pinned_observed_tip"] = {"height": height, "hash": tip["fields"]["bestblockhash"]}
     for number in (0, 1, height):
-        report["http"].append(http("/block/" + str(number)))
+        report["http"].append(http("/blocks/" + str(number)))
     for endpoint in ("zec.rocks:443", "zec.0xrpc.io:443"):
         report["grpc"].append(grpc(endpoint, "GetLightdInfo", {}))
         for number in (0, 1, height):
