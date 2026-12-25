@@ -1,7 +1,7 @@
 """Capture three genuine NU5 blocks for bounded, offline Prep compatibility proof.
 
 Raw blocks come from pinned official Zebra fixtures; decoded transactions come
-from CipherScan's documented node-backed verbose API. The RPC block envelope is
+from ZecBlock's (formerly CipherScan) documented node-backed verbose API. The RPC block envelope is
 synthesized from the parsed raw header. This is NOT a live full-node source, a
 consensus validation, or a benchmark. No wallet/viewing keys are involved.
 """
@@ -16,7 +16,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HEIGHTS = (1687106, 1687107, 1687108)
-API = "https://api.mainnet.cipherscan.app/api"
+API = "https://api.zecblock.com/v1"
 ZEBRA_TAG = "v6.2.3"
 MAX_BODY = 4 * 1024 * 1024
 
@@ -106,9 +106,9 @@ def capture(directory):
         sources.append(source)
         raw = bytes.fromhex(raw_body.decode())
         info, tx_start = header(raw, height)
-        api_body, source = fetch(f"{API}/block/{height}")
+        api_body, source = fetch(f"{API}/blocks/{height}")
         sources.append(source)
-        listing = parse_json(api_body)
+        listing = parse_json(api_body)["data"]
         assert listing["hash"] == info["hash"]
         assert int(listing["transaction_count"]) == info["nTx"] == len(listing["transactions"])
         if int(listing["size"]) != len(raw):
@@ -119,9 +119,9 @@ def capture(directory):
         txs, tx_bytes = [], []
         for summary in listing["transactions"]:
             txid = summary["txid"]
-            body, source = fetch(f"{API}/tx/{txid}/verbose")
+            body, source = fetch(f"{API}/transactions/{txid}/verbose")
             sources.append(source)
-            item = parse_json(body)
+            item = parse_json(body)["data"]
             tx = item["decoded"]
             assert tx["txid"] == item["txid"] == txid
             assert tx["hex"] == item["hex"]
